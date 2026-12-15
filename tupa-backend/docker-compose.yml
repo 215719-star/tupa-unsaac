@@ -1,0 +1,43 @@
+# Levanta todo el sistema con: docker compose up --build
+# Web: http://localhost:5173   API: http://localhost:8080
+services:
+  mysql:
+    image: mysql:8
+    environment:
+      MYSQL_ROOT_PASSWORD: tupa-root
+      MYSQL_DATABASE: tupa_unsaac
+    volumes:
+      - datos:/var/lib/mysql
+      - ./sql/tupa_unsaac.sql:/docker-entrypoint-initdb.d/tupa_unsaac.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-ptupa-root"]
+      interval: 5s
+      retries: 20
+
+  backend:
+    build: .
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/tupa_unsaac?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=America/Lima
+      DB_USUARIO: root
+      DB_CLAVE: tupa-root
+      JWT_SECRETO: ${JWT_SECRETO:-XhCkPEPo4hp3h7USJ3g3aXc1b2FjIL7s51WDvKfMF+U=}
+      CORS_ORIGENES: http://localhost:5173
+    volumes:
+      - archivos:/data/uploads
+    ports:
+      - "8080:8080"
+
+  frontend:
+    build:
+      context: ../tupa-frontend
+      args:
+        VITE_API_URL: http://localhost:8080
+    ports:
+      - "5173:80"
+
+volumes:
+  datos:
+  archivos:
